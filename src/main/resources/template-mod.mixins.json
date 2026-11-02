@@ -5,7 +5,6 @@
 	"mixins": [
 		"AbstractBoatMixin",
 		"AbstractMinecartMixin",
-		"AttributeInstanceMixin",
 		"LivingEntityMixin",
 		"PlayerMixin",
 		"ServerGamePacketListenerImplMixin",

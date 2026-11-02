@@ -35,7 +35,7 @@ public class ModCommands {
         CommandSourceStack source = context.getSource();
         double current = ModConfig.getSpeedMultiplier();
         source.sendSuccess(() -> Component.literal(
-            String.format("§b[Speed Mod] Current Movement Speed: §e%.1fx§b. Usage: §f/speed <value>§b (up to 10000x) or press §6'K'§b for sliders GUI.", current)
+            String.format("§b[Speed Mod] Current Movement Speed: §e%.1fx§b. Usage: §f/speed <value>§b (up to 500x) or press §6'K'§b for sliders GUI.", current)
         ), false);
         return 1;
     }
@@ -45,7 +45,10 @@ public class ModCommands {
         double speed = DoubleArgumentType.getDouble(context, "value");
         MinecraftServer server = source.getServer();
 
-        ModConfig.applyToServer(server, speed, ModConfig.getTickRate(), ModConfig.getKnockbackMultiplier());
+        ModConfig.setSpeedOnServer(server, speed);
+        source.sendSuccess(() -> Component.literal(
+            String.format("§b[Speed Mod] Movement speed set to §e%.1fx§b.", speed)
+        ), true);
         return 1;
     }
 
@@ -65,7 +68,7 @@ public class ModCommands {
         CommandSourceStack source = context.getSource();
         int currentRate = ModConfig.getTickRate();
         source.sendSuccess(() -> Component.literal(
-            String.format("§b[Speed Mod] Current Tick Rate: §e%d TPS§b. Usage: §f/tick <tps>§b (1 to 20000) or press §6'K'§b for sliders GUI.", currentRate)
+            String.format("§b[Speed Mod] Current Tick Rate: §e%d TPS§b. Usage: §f/tick <tps>§b (1 to 2000) or press §6'K'§b for sliders GUI.", currentRate)
         ), false);
         return 1;
     }
@@ -75,7 +78,10 @@ public class ModCommands {
         int tps = IntegerArgumentType.getInteger(context, "tps");
         MinecraftServer server = source.getServer();
 
-        ModConfig.applyToServer(server, ModConfig.getSpeedMultiplier(), tps, ModConfig.getKnockbackMultiplier());
+        ModConfig.setTickRateOnServer(server, tps);
+        source.sendSuccess(() -> Component.literal(
+            String.format("§b[Speed Mod] Tick rate set to §e%d TPS§b.", tps)
+        ), true);
         return 1;
     }
 
@@ -95,7 +101,7 @@ public class ModCommands {
         CommandSourceStack source = context.getSource();
         double current = ModConfig.getKnockbackMultiplier();
         source.sendSuccess(() -> Component.literal(
-            String.format("§b[Speed Mod] Current Knockback: §e%.1fx§b. Usage: §f/knockback <value>§b (0x to 1000x) or press §6'K'§b for sliders GUI.", current)
+            String.format("§b[Speed Mod] Current Knockback: §e%.1fx§b. Usage: §f/knockback <value>§b (0x to 10x) or press §6'K'§b for sliders GUI.", current)
         ), false);
         return 1;
     }
@@ -105,7 +111,10 @@ public class ModCommands {
         double knockback = DoubleArgumentType.getDouble(context, "value");
         MinecraftServer server = source.getServer();
 
-        ModConfig.applyToServer(server, ModConfig.getSpeedMultiplier(), ModConfig.getTickRate(), knockback);
+        ModConfig.setKnockbackOnServer(server, knockback);
+        source.sendSuccess(() -> Component.literal(
+            String.format("§b[Speed Mod] Knockback set to §e%.1fx§b.", knockback)
+        ), true);
         return 1;
     }
 }

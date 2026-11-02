@@ -36,7 +36,20 @@ public class TemplateMod implements ModInitializer {
             // Check permissions: allow in singleplayer or if player has gamemaster/operator permission
             if (server.isSingleplayer() || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
                 server.execute(() -> {
-                    ModConfig.applyToServer(server, payload.speed(), payload.tickRate(), payload.knockback());
+                    int mask = payload.mask();
+                    if ((mask & UpdateConfigPayload.MASK_ALL) == UpdateConfigPayload.MASK_ALL) {
+                        ModConfig.applyToServer(server, payload.speed(), payload.tickRate(), payload.knockback());
+                    } else {
+                        if ((mask & UpdateConfigPayload.MASK_SPEED) != 0) {
+                            ModConfig.setSpeedOnServer(server, payload.speed());
+                        }
+                        if ((mask & UpdateConfigPayload.MASK_TICK) != 0) {
+                            ModConfig.setTickRateOnServer(server, payload.tickRate());
+                        }
+                        if ((mask & UpdateConfigPayload.MASK_KNOCKBACK) != 0) {
+                            ModConfig.setKnockbackOnServer(server, payload.knockback());
+                        }
+                    }
                 });
             }
         });

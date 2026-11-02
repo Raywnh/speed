@@ -33,13 +33,19 @@ public class SpeedConfigScreen extends Screen {
     }
 
     @Override
+    public boolean isPauseScreen() {
+        // Do not pause the game in singleplayer so the world continues running in real time
+        return false;
+    }
+
+    @Override
     protected void init() {
         int centerX = this.width / 2;
         int startY = this.height / 4;
         int sliderWidth = 260;
         int sliderHeight = 20;
 
-        // 1. Speed Slider (0.1x to 10000x)
+        // 1. Speed Slider (0.1x to 500x)
         double speedNorm = speedToNormalized(this.currentSpeed);
         this.speedSlider = new ValueSlider(
             centerX - sliderWidth / 2, startY, sliderWidth, sliderHeight,
@@ -54,12 +60,12 @@ public class SpeedConfigScreen extends Screen {
             },
             t -> {
                 this.currentSpeed = normalizedToSpeed(t);
-                applyChanges();
+                applySpeedChange(this.currentSpeed);
             }
         );
         this.addRenderableWidget(this.speedSlider);
 
-        // 2. Tick Slider (1 to 20000 TPS flat int)
+        // 2. Tick Slider (1 to 2000 TPS)
         double tickNorm = tickRateToNormalized(this.currentTickRate);
         this.tickSlider = new ValueSlider(
             centerX - sliderWidth / 2, startY + 28, sliderWidth, sliderHeight,
@@ -70,12 +76,12 @@ public class SpeedConfigScreen extends Screen {
             },
             t -> {
                 this.currentTickRate = normalizedToTickRate(t);
-                applyChanges();
+                applyTickRateChange(this.currentTickRate);
             }
         );
         this.addRenderableWidget(this.tickSlider);
 
-        // 3. Knockback Slider (0x to 1000x)
+        // 3. Knockback Slider (0x to 10x)
         double knockbackNorm = knockbackToNormalized(this.currentKnockback);
         this.knockbackSlider = new ValueSlider(
             centerX - sliderWidth / 2, startY + 56, sliderWidth, sliderHeight,
@@ -92,14 +98,14 @@ public class SpeedConfigScreen extends Screen {
             },
             t -> {
                 this.currentKnockback = normalizedToKnockback(t);
-                applyChanges();
+                applyKnockbackChange(this.currentKnockback);
             }
         );
         this.addRenderableWidget(this.knockbackSlider);
 
         // Reset to Defaults Button
         this.addRenderableWidget(
-            Button.builder(Component.literal("Reset to Defaults (1000x / 2000 TPS / 10x)"), btn -> {
+            Button.builder(Component.literal("Reset to Defaults (1.0x / 20 TPS / 1.0x)"), btn -> {
                 this.currentSpeed = ModConfig.DEFAULT_SPEED;
                 this.currentTickRate = ModConfig.DEFAULT_TICK_RATE;
                 this.currentKnockback = ModConfig.DEFAULT_KNOCKBACK;
@@ -108,7 +114,7 @@ public class SpeedConfigScreen extends Screen {
                 this.tickSlider.setNormalizedValue(tickRateToNormalized(this.currentTickRate));
                 this.knockbackSlider.setNormalizedValue(knockbackToNormalized(this.currentKnockback));
 
-                applyChanges();
+                applyAllChanges(this.currentSpeed, this.currentTickRate, this.currentKnockback);
             }).bounds(centerX - sliderWidth / 2, startY + 92, sliderWidth, 20).build()
         );
 
@@ -119,24 +125,62 @@ public class SpeedConfigScreen extends Screen {
         );
     }
 
-    private void applyChanges() {
-        ModConfig.setSpeedMultiplier(this.currentSpeed);
-        ModConfig.setTickRate(this.currentTickRate);
-        ModConfig.setKnockbackMultiplier(this.currentKnockback);
-
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.getSingleplayerServer() != null) {
-            ModConfig.applyToServer(mc.getSingleplayerServer(), this.currentSpeed, this.currentTickRate, this.currentKnockback);
-        }
+    private void applySpeedChange(double speed) {
+        ModConfig.setSpeedMultiplier(speed);
 
         if (ClientPlayNetworking.canSend(UpdateConfigPayload.TYPE)) {
-            ClientPlayNetworking.send(new UpdateConfigPayload(this.currentSpeed, this.currentTickRate, this.currentKnockback));
+            ClientPlayNetworking.send(new UpdateConfigPayload(speed, 0, 0, UpdateConfigPayload.MASK_SPEED));
+        } else {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.getSingleplayerServer() != null) {
+                mc.getSingleplayerServer().execute(() -> ModConfig.setSpeedOnServer(mc.getSingleplayerServer(), speed));
+            }
+        }
+    }
+
+    private void applyTickRateChange(int rate) {
+        ModConfig.setTickRate(rate);
+
+        if (ClientPlayNetworking.canSend(UpdateConfigPayload.TYPE)) {
+            ClientPlayNetworking.send(new UpdateConfigPayload(0, rate, 0, UpdateConfigPayload.MASK_TICK));
+        } else {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.getSingleplayerServer() != null) {
+                mc.getSingleplayerServer().execute(() -> ModConfig.setTickRateOnServer(mc.getSingleplayerServer(), rate));
+            }
+        }
+    }
+
+    private void applyKnockbackChange(double knockback) {
+        ModConfig.setKnockbackMultiplier(knockback);
+
+        if (ClientPlayNetworking.canSend(UpdateConfigPayload.TYPE)) {
+            ClientPlayNetworking.send(new UpdateConfigPayload(0, 0, knockback, UpdateConfigPayload.MASK_KNOCKBACK));
+        } else {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.getSingleplayerServer() != null) {
+                mc.getSingleplayerServer().execute(() -> ModConfig.setKnockbackOnServer(mc.getSingleplayerServer(), knockback));
+            }
+        }
+    }
+
+    private void applyAllChanges(double speed, int tickRate, double knockback) {
+        ModConfig.setSpeedMultiplier(speed);
+        ModConfig.setTickRate(tickRate);
+        ModConfig.setKnockbackMultiplier(knockback);
+
+        if (ClientPlayNetworking.canSend(UpdateConfigPayload.TYPE)) {
+            ClientPlayNetworking.send(new UpdateConfigPayload(speed, tickRate, knockback, UpdateConfigPayload.MASK_ALL));
+        } else {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.getSingleplayerServer() != null) {
+                mc.getSingleplayerServer().execute(() -> ModConfig.applyToServer(mc.getSingleplayerServer(), speed, tickRate, knockback));
+            }
         }
     }
 
     @Override
     public void onClose() {
-        applyChanges();
         if (this.minecraft != null) {
             this.minecraft.gui.setScreen(this.parent);
         }
@@ -154,66 +198,61 @@ public class SpeedConfigScreen extends Screen {
 
     // Helper conversion methods
     private static double normalizedToSpeed(double t) {
-        double raw = Math.pow(10.0, t * 5.0 - 1.0);
+        if (t <= 0.0) return ModConfig.MIN_SPEED;
+        if (t >= 1.0) return ModConfig.MAX_SPEED;
+        double logMin = -1.0;
+        double logMax = Math.log10(ModConfig.MAX_SPEED);
+        double raw = Math.pow(10.0, logMin + t * (logMax - logMin));
         if (raw < 1.0) {
             raw = Math.round(raw * 10.0) / 10.0;
         } else if (raw < 10.0) {
             raw = Math.round(raw * 10.0) / 10.0;
         } else if (raw < 100.0) {
             raw = (double) Math.round(raw);
-        } else if (raw < 1000.0) {
-            raw = (double) (Math.round(raw / 5.0) * 5);
         } else {
-            raw = (double) (Math.round(raw / 50.0) * 50);
+            raw = (double) (Math.round(raw / 5.0) * 5);
         }
         return Math.max(ModConfig.MIN_SPEED, Math.min(ModConfig.MAX_SPEED, raw));
     }
 
     private static double speedToNormalized(double speed) {
-        double clamped = Math.max(0.1, Math.min(ModConfig.MAX_SPEED, speed));
-        return (Math.log10(clamped) + 1.0) / 5.0;
+        double clamped = Math.max(ModConfig.MIN_SPEED, Math.min(ModConfig.MAX_SPEED, speed));
+        double logMin = -1.0;
+        double logMax = Math.log10(ModConfig.MAX_SPEED);
+        return (Math.log10(clamped) - logMin) / (logMax - logMin);
     }
 
     private static int normalizedToTickRate(double t) {
         if (t <= 0.0) return ModConfig.MIN_TICK_RATE;
         if (t >= 1.0) return ModConfig.MAX_TICK_RATE;
         double raw = Math.pow(ModConfig.MAX_TICK_RATE, t);
-        int rate;
-        if (raw < 20.0) {
-            rate = (int) Math.round(raw);
-        } else if (raw < 100.0) {
-            rate = (int) (Math.round(raw / 5.0) * 5);
-        } else if (raw < 1000.0) {
-            rate = (int) (Math.round(raw / 25.0) * 25);
-        } else {
-            rate = (int) (Math.round(raw / 100.0) * 100);
-        }
+        int rate = (int) Math.round(raw);
         return Math.max(ModConfig.MIN_TICK_RATE, Math.min(ModConfig.MAX_TICK_RATE, rate));
     }
 
-    private static double tickRateToNormalized(int rate) {
-        int clamped = Math.max(ModConfig.MIN_TICK_RATE, Math.min(ModConfig.MAX_TICK_RATE, rate));
+    private static double tickRateToNormalized(int tickRate) {
+        int clamped = Math.max(ModConfig.MIN_TICK_RATE, Math.min(ModConfig.MAX_TICK_RATE, tickRate));
         return Math.log(clamped) / Math.log(ModConfig.MAX_TICK_RATE);
     }
 
     private static double normalizedToKnockback(double t) {
-        if (t < 0.005) return 0.0;
-        double raw = 1000.0 * t * t * t;
+        if (t <= 0.0) return ModConfig.MIN_KNOCKBACK;
+        if (t >= 1.0) return ModConfig.MAX_KNOCKBACK;
+        double raw = Math.pow(10.0, -1.0 + t * (Math.log10(ModConfig.MAX_KNOCKBACK) - (-1.0)));
+        if (t < 0.05) return 0.0;
         if (raw < 1.0) {
             raw = Math.round(raw * 10.0) / 10.0;
         } else if (raw < 10.0) {
             raw = Math.round(raw * 10.0) / 10.0;
-        } else if (raw < 100.0) {
-            raw = (double) Math.round(raw);
         } else {
-            raw = (double) (Math.round(raw / 5.0) * 5);
+            raw = (double) Math.round(raw);
         }
         return Math.max(ModConfig.MIN_KNOCKBACK, Math.min(ModConfig.MAX_KNOCKBACK, raw));
     }
 
     private static double knockbackToNormalized(double knockback) {
         if (knockback <= 0.0) return 0.0;
-        double clamped = Math.min(ModConfig.MAX_KNOCKBACK, knockback);
-        return Math.cbrt(clamped / 1000.0);
+        double clamped = Math.max(0.1, Math.min(ModConfig.MAX_KNOCKBACK, knockback));
+        return (Math.log10(clamped) - (-1.0)) / (Math.log10(ModConfig.MAX_KNOCKBACK) - (-1.0));
     }
 }

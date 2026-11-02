@@ -6,17 +6,17 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 public class ModConfig {
-    public static final double DEFAULT_SPEED = 1000.0;
-    public static final double MIN_SPEED = 0.001;
-    public static final double MAX_SPEED = 10000.0;
+    public static final double DEFAULT_SPEED = 1.0;
+    public static final double MIN_SPEED = 0.1;
+    public static final double MAX_SPEED = 500.0;
 
-    public static final int DEFAULT_TICK_RATE = 2000;
+    public static final int DEFAULT_TICK_RATE = 20;
     public static final int MIN_TICK_RATE = 1;
-    public static final int MAX_TICK_RATE = 20000;
+    public static final int MAX_TICK_RATE = 2000;
 
-    public static final double DEFAULT_KNOCKBACK = 10.0;
+    public static final double DEFAULT_KNOCKBACK = 1.0;
     public static final double MIN_KNOCKBACK = 0.0;
-    public static final double MAX_KNOCKBACK = 1000.0;
+    public static final double MAX_KNOCKBACK = 10.0;
 
     private static double speedMultiplier = DEFAULT_SPEED;
     private static int tickRate = DEFAULT_TICK_RATE;
@@ -63,9 +63,36 @@ public class ModConfig {
         }
     }
 
+    public static void setSpeedOnServer(MinecraftServer server, double speed) {
+        setSpeedMultiplier(speed);
+        if (server != null) {
+            syncToAll(server);
+        }
+    }
+
+    public static void setTickRateOnServer(MinecraftServer server, int rate) {
+        setTickRate(rate);
+        if (server != null) {
+            if (server.tickRateManager() != null) {
+                server.tickRateManager().setTickRate((float) tickRate);
+            }
+            syncToAll(server);
+        }
+    }
+
+    public static void setKnockbackOnServer(MinecraftServer server, double knockback) {
+        setKnockbackMultiplier(knockback);
+        if (server != null) {
+            syncToAll(server);
+        }
+    }
+
     public static void syncToAll(MinecraftServer server) {
         if (server == null) return;
-        SyncConfigPayload payload = new SyncConfigPayload(speedMultiplier, tickRate, knockbackMultiplier);
+        int effectiveTps = (server.tickRateManager() != null)
+                ? Math.round(server.tickRateManager().tickrate())
+                : tickRate;
+        SyncConfigPayload payload = new SyncConfigPayload(speedMultiplier, effectiveTps, knockbackMultiplier);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(player, payload);
         }
@@ -73,7 +100,11 @@ public class ModConfig {
 
     public static void syncToPlayer(ServerPlayer player) {
         if (player == null) return;
-        SyncConfigPayload payload = new SyncConfigPayload(speedMultiplier, tickRate, knockbackMultiplier);
+        MinecraftServer server = player.level().getServer();
+        int effectiveTps = (server != null && server.tickRateManager() != null)
+                ? Math.round(server.tickRateManager().tickrate())
+                : tickRate;
+        SyncConfigPayload payload = new SyncConfigPayload(speedMultiplier, effectiveTps, knockbackMultiplier);
         ServerPlayNetworking.send(player, payload);
     }
 }
