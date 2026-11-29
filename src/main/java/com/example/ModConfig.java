@@ -8,7 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 public class ModConfig {
     public static final double DEFAULT_SPEED = 1.0;
     public static final double MIN_SPEED = 0.1;
-    public static final double MAX_SPEED = 500.0;
+    public static final double MAX_SPEED = 1000.0;
 
     public static final int DEFAULT_TICK_RATE = 20;
     public static final int MIN_TICK_RATE = 1;

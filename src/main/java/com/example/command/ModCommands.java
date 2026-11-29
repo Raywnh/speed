@@ -35,7 +35,7 @@ public class ModCommands {
         CommandSourceStack source = context.getSource();
         double current = ModConfig.getSpeedMultiplier();
         source.sendSuccess(() -> Component.literal(
-            String.format("§b[Speed Mod] Current Movement Speed: §e%.1fx§b. Usage: §f/speed <value>§b (up to 500x) or press §6'K'§b for sliders GUI.", current)
+            String.format("§b[Speed Mod] Current Movement Speed: §e%.1fx§b. Usage: §f/speed <value>§b (up to 1000x) or press §6'K'§b for sliders GUI.", current)
         ), false);
         return 1;
     }
